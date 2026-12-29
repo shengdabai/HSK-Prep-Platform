@@ -4,3 +4,4 @@ export * from "./hsk-blueprint";
 export * from "./srs";
 export * from "./grading";
 export * from "./report";
+export * from "./moderation";

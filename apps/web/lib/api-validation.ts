@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { QUESTION_TYPE_META, type ContentItem } from "@hsk/shared";
 
 // 业务路由(sessions / admin / mistakes 等)请求体的 zod 校验 schema。
 //
@@ -36,6 +37,9 @@ const setModeSchema = z.enum(["mock_exam", "practice_set"]);
 
 const idSchema = z.string().trim().min(1, "标识不能为空。").max(200, "标识过长。");
 
+export const MAX_CHOICE_ANSWER_LENGTH = 200;
+export const MAX_WRITTEN_ANSWER_LENGTH = 2000;
+
 // ── sessions ────────────────────────────────────────────────────────────────
 
 // POST /api/sessions
@@ -45,10 +49,80 @@ export const createSessionSchema = z.object({
 });
 
 // POST /api/sessions/[id]/answer
+// 支持最长 2000 字的书写/短文/自由填空答案；选择题的 optionId 仍由 validateAnswerForItem
+// 严格限制在 200 字以内并校验选项归属。
 export const saveAnswerSchema = z.object({
   itemId: idSchema,
-  optionId: z.string().trim().min(1, "缺少 optionId。").max(200, "optionId 过长。"),
+  optionId: z
+    .string()
+    .trim()
+    .min(1, "缺少 optionId。")
+    .max(MAX_WRITTEN_ANSWER_LENGTH, "答案内容过长(上限 2000 字)。"),
 });
+
+export function isWrittenAnswerItem(
+  item: Pick<ContentItem, "questionTypeCode" | "options">,
+): boolean {
+  const format = QUESTION_TYPE_META[item.questionTypeCode]?.answerFormat;
+  if (
+    format === "write_char" ||
+    format === "write_sentence" ||
+    format === "write_essay" ||
+    format === "speak"
+  ) {
+    return true;
+  }
+  return format === "fill" && item.options.length === 0;
+}
+
+/**
+ * Per-item answer validation:
+ * - Written / essay / free-text fill items: allow up to 2000 chars.
+ * - Objective choice items: enforce strict <= 200 chars and option membership.
+ */
+export function validateAnswerForItem(
+  item: Pick<ContentItem, "questionTypeCode" | "options">,
+  optionId: string,
+): { ok: true } | { ok: false; error: string } {
+  const trimmed = optionId.trim();
+  if (!trimmed) {
+    return { ok: false, error: "缺少 optionId。" };
+  }
+
+  if (isWrittenAnswerItem(item)) {
+    if (trimmed.length > MAX_WRITTEN_ANSWER_LENGTH) {
+      return { ok: false, error: "答案内容过长(上限 2000 字)。" };
+    }
+    return { ok: true };
+  }
+
+  if (trimmed.length > MAX_CHOICE_ANSWER_LENGTH) {
+    return { ok: false, error: "optionId 过长。" };
+  }
+
+  const format = QUESTION_TYPE_META[item.questionTypeCode]?.answerFormat;
+  const optionIds = new Set(item.options.map((opt) => opt.id));
+
+  if (
+    optionIds.size > 0 &&
+    (format === "judge" ||
+      format === "mc3" ||
+      format === "mc4" ||
+      format === "mc_image" ||
+      format === "fill")
+  ) {
+    if (!optionIds.has(trimmed)) {
+      return { ok: false, error: "所选选项不属于该题目。" };
+    }
+  } else if (optionIds.size > 0 && format === "order") {
+    const parts = trimmed.split(",").map((part) => part.trim()).filter(Boolean);
+    if (parts.length === 0 || !parts.every((part) => optionIds.has(part))) {
+      return { ok: false, error: "排序答案包含无效选项。" };
+    }
+  }
+
+  return { ok: true };
+}
 
 // ── mistakes ──────────────────────────────────────────────────────────────
 

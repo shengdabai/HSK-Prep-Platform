@@ -3,14 +3,16 @@ import Link from "next/link";
 import { getRepository } from "@hsk/db";
 
 import { requireUser } from "@/lib/auth";
+import { waffoPackUrl, zturnsOfferUrl } from "@/lib/commercial-offers";
+import { getLevelsWithAvailability } from "@/lib/levels";
 import { LogoutButton } from "@/components/logout-button";
 import { SiteShell } from "@/components/site-shell";
 
 export default async function AccountPage() {
   const user = await requireUser();
   const repo = getRepository();
-  const exams = await repo.getMockExams();
-  const sets = await repo.getPracticeSets();
+  const { levels, exams, sets } = await getLevelsWithAvailability(repo);
+  const liveLevelsCount = levels.filter((level) => level.isLive).length;
 
   const isPro = user.plan !== "free";
 
@@ -18,10 +20,8 @@ export default async function AccountPage() {
     <SiteShell user={user}>
       <div className="page-wrapper py-16 lg:py-24">
         <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-
           {/* ── Main column ────────────────────────────────────────── */}
           <div className="space-y-10">
-
             {/* User header */}
             <div className="space-y-2">
               <div className="eyebrow">账户</div>
@@ -33,8 +33,8 @@ export default async function AccountPage() {
                 <span className="mx-2 text-[var(--surface-border-strong)]">·</span>
                 <span className="capitalize">{user.role}</span>
                 <span className="mx-2 text-[var(--surface-border-strong)]">·</span>
-                <span className={isPro ? "text-[var(--brand)] font-medium" : ""}>
-                  {user.plan === "free" ? "免费版" : user.plan === "pro" ? "Pro" : user.plan}
+                <span className={isPro ? "font-medium text-[var(--brand)]" : ""}>
+                  {user.plan === "free" ? "免费诊断版" : user.plan === "pro" ? "Pro" : user.plan}
                 </span>
               </p>
             </div>
@@ -42,9 +42,9 @@ export default async function AccountPage() {
             {/* Stats row */}
             <div className="grid gap-4 sm:grid-cols-3">
               {[
+                { label: "已开放级别", value: `${liveLevelsCount}`, unit: "级" },
                 { label: "可做模考", value: `${exams.length}`, unit: "套" },
-                { label: "可做专项", value: `${sets.length}`, unit: "个" },
-                { label: "当前计划", value: isPro ? "Pro" : "免费版", unit: "" },
+                { label: "专项练习", value: `${sets.length}`, unit: "个" },
               ].map(({ label, value, unit }) => (
                 <div key={label} className="card">
                   <div className="eyebrow">{label}</div>
@@ -61,15 +61,15 @@ export default async function AccountPage() {
               <div className="eyebrow">快速入口</div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {[
-                  { href: "/practice/mock-exams", label: "模考列表", desc: "开始或继续一套模考" },
-                  { href: "/practice/sets",       label: "专项练习", desc: "针对性补弱项练习" },
-                  { href: "/mistakes",            label: "错题本",   desc: "复习所有做错的题目" },
-                  { href: "/levels/hsk-1",        label: "HSK1 总览", desc: "查看 HSK1 学习进度" },
+                  { href: "/practice/mock-exams", label: "模考列表", desc: "开始或继续一套整卷模考" },
+                  { href: "/practice/sets", label: "专项练习", desc: "针对薄弱板块集中训练" },
+                  { href: "/mistakes", label: "SRS 错题本", desc: "展开原题解析并按间隔复习" },
+                  { href: "/levels", label: "HSK 级别总览", desc: `查看全部 ${liveLevelsCount} 个已开放级别` },
                 ].map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="group flex items-center justify-between rounded-xl border border-[var(--surface-border)] bg-[var(--surface)] px-5 py-4 transition-all hover:border-[var(--surface-border-strong)] hover:shadow-[var(--shadow-sm)]"
+                    className="group flex items-center justify-between rounded-xl border border-[var(--surface-border)] bg-[var(--surface)] px-5 py-4 transition-shadow hover:border-[var(--surface-border-strong)] hover:shadow-[var(--shadow-sm)]"
                   >
                     <div>
                       <div className="text-sm font-medium text-stone-900 group-hover:text-[var(--brand)]">
@@ -85,58 +85,84 @@ export default async function AccountPage() {
 
             {/* Upgrade nudge for free users */}
             {!isPro && (
-              <div
-                className="flex flex-col gap-4 rounded-[var(--radius-xl)] border border-[var(--brand)]/20 bg-[rgba(159,50,21,0.04)] px-7 py-6 sm:flex-row sm:items-center sm:justify-between"
-              >
+              <div className="flex flex-col gap-5 rounded-[var(--radius-xl)] border border-[var(--brand)]/20 bg-[rgba(159,50,21,0.04)] px-7 py-6">
                 <div>
-                  <div className="text-sm font-semibold text-stone-900">升级到 Pro，解锁全部功能</div>
-                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                    全部模考套卷、专项练习、错题本复习——¥69 / 月起。
+                  <div className="eyebrow text-[var(--brand)]">Upgrade Options · Transparent USD</div>
+                  <div className="mt-1 text-base font-semibold text-stone-900">
+                    按需解锁 $19 纯数字备考资料包或 $119 1v1 诊断辅导
+                  </div>
+                  <p className="mt-1.5 text-sm leading-6 text-[var(--text-secondary)]">
+                    $19 Waffo 纯数字包一次性买断全套 HSK 备考资料；需要真人导师按报告纠偏，可选 Z-Turns $119 商务/HSK 1v1 课（Wise / Stripe 结算）。
                   </p>
                 </div>
-                <Link href="/pricing" className="btn btn-primary flex-shrink-0 text-sm">
-                  查看价格方案
-                </Link>
+                <div className="flex flex-wrap gap-3">
+                  <a
+                    href={waffoPackUrl("account")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-primary text-xs"
+                  >
+                    $19 Pure-Digital Pack →
+                  </a>
+                  <a
+                    href={zturnsOfferUrl("business-chinese-lesson", "account")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-ghost text-xs"
+                  >
+                    $119 1v1 Coaching →
+                  </a>
+                  <Link href="/pricing" className="btn btn-ghost-soft text-xs">
+                    查看全部价格方案
+                  </Link>
+                </div>
               </div>
             )}
           </div>
 
           {/* ── Sidebar ────────────────────────────────────────────── */}
           <aside className="space-y-5">
-
             {/* Plan card */}
-            <div className={`rounded-[var(--radius-xl)] p-6 space-y-4 ${
-              isPro
-                ? "bg-[linear-gradient(145deg,#3e1309,#8e2d13_42%,#c44820_100%)] text-[var(--brand-soft)]"
-                : "border border-[var(--surface-border)] bg-[var(--bg-raised)]"
-            }`}>
-              <div className={`eyebrow ${isPro ? "text-white/55" : ""}`}>当前方案</div>
+            <div
+              className={`space-y-4 rounded-[var(--radius-xl)] p-6 ${
+                isPro
+                  ? "bg-[linear-gradient(145deg,#3e1309,#8e2d13_42%,#c44820_100%)] text-[var(--brand-soft)]"
+                  : "border border-[var(--surface-border)] bg-[var(--bg-raised)]"
+              }`}
+            >
+              <div className={`eyebrow ${isPro ? "text-white/60" : ""}`}>当前方案</div>
               <div className={`text-2xl font-semibold ${isPro ? "text-[var(--brand-soft)]" : "text-stone-950"}`}>
-                {isPro ? "Pro 会员" : "免费版"}
+                {isPro ? "已激活扩展权限" : "免费诊断版 ($0)"}
               </div>
-              <p className={`text-sm leading-6 ${isPro ? "text-white/65" : "text-[var(--text-secondary)]"}`}>
+              <p className={`text-sm leading-6 ${isPro ? "text-white/75" : "text-[var(--text-secondary)]"}`}>
                 {isPro
-                  ? "感谢订阅！你已解锁全部 HSK1 内容，新增题库自动同步。"
-                  : "免费版可体验 1 套模考。升级 Pro 解锁全部内容。"}
+                  ? "你已解锁扩展模考与专项练习权限，新增题库自动同步。"
+                  : "免费体验诊断模考与错题本；可随时购买 $19 纯数字包或预约 $119 1v1 辅导。"}
               </p>
               {!isPro && (
-                <Link href="/pricing" className="btn btn-primary text-xs w-full justify-center py-3">
-                  升级到 Pro
+                <Link href="/pricing" className="btn btn-primary w-full justify-center py-3 text-xs">
+                  查看 USD 升级方案
                 </Link>
               )}
             </div>
 
             {/* Settings card */}
-            <div className="card bg-[var(--bg-raised)] space-y-5">
+            <div className="card space-y-5 bg-[var(--bg-raised)]">
               <div className="eyebrow">账户设置</div>
               <p className="text-sm leading-6 text-[var(--text-secondary)]">
-                后续可在这里管理订阅状态、下载个人数据和修改偏好设置。
+                如需发票、团队采购或账户数据导出协助，请联系{" "}
+                <a
+                  href="mailto:tony@zturnsgo.com"
+                  className="font-medium text-[var(--brand)] underline underline-offset-4"
+                >
+                  tony@zturnsgo.com
+                </a>
+                。
               </p>
               <div className="border-t border-[var(--surface-border)] pt-4">
                 <LogoutButton />
               </div>
             </div>
-
           </aside>
         </div>
       </div>

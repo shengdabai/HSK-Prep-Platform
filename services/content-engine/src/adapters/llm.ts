@@ -12,9 +12,17 @@
  */
 
 import type { LevelCode, QuestionTypeSlug, QuestionOption, AnswerFormat } from "../types.js";
+import {
+  assertOfficialEndpoint,
+  moderateInput,
+  moderateOutput,
+  moderateStructuredOutput,
+  rejectByokFields,
+} from "../../../../packages/shared/src/moderation.js";
 
 const DEFAULT_BASE_URL = "https://api.deepseek.com";
 const DEFAULT_MODEL = "deepseek-chat";
+const ALLOWED_LLM_HOSTS = ["api.deepseek.com", "api.openai.com"] as const;
 
 export type LLMQuestionResult = {
   stem: string;
@@ -201,6 +209,29 @@ async function withRetry<T>(
 export async function generateQuestionsViaLLM(
   opts: LLMGenerateOptions,
 ): Promise<{ results: LLMQuestionResult[]; error?: string }> {
+  const byokCheck = rejectByokFields(opts);
+  if (!byokCheck.ok) {
+    return { results: [], error: byokCheck.reason };
+  }
+
+  const systemPrompt = buildSystemPrompt();
+  const userPrompt = buildUserPrompt(opts);
+  const sysCheck = moderateInput(systemPrompt);
+  if (!sysCheck.allowed) {
+    return { results: [], error: `Moderation blocked: ${sysCheck.reason}` };
+  }
+  const userCheck = moderateInput(userPrompt);
+  if (!userCheck.allowed) {
+    return { results: [], error: `Moderation blocked: ${userCheck.reason}` };
+  }
+
+  const baseUrl = process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL;
+  try {
+    assertOfficialEndpoint(baseUrl, ALLOWED_LLM_HOSTS, "LLM API");
+  } catch (err) {
+    return { results: [], error: err instanceof Error ? err.message : String(err) };
+  }
+
   const apiKey = process.env.LLM_API_KEY;
 
   // dry-run 或无 key
@@ -208,12 +239,15 @@ export async function generateQuestionsViaLLM(
     const results = Array.from({ length: opts.count }, (_, i) =>
       mockItem(opts.levelCode, opts.questionTypeSlug, i),
     );
+    const outCheck = moderateStructuredOutput(results);
+    if (!outCheck.allowed) {
+      return { results: [], error: `Moderation blocked: ${outCheck.reason}` };
+    }
     return { results };
   }
 
-  const baseUrl = process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL;
   const model = process.env.LLM_MODEL ?? DEFAULT_MODEL;
-  const url = `${baseUrl}/chat/completions`;
+  const url = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
 
   try {
     const rawText = await withRetry(async () => {
@@ -226,8 +260,8 @@ export async function generateQuestionsViaLLM(
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: buildSystemPrompt() },
-            { role: "user", content: buildUserPrompt(opts) },
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
           ],
           temperature: 0.7,
           max_tokens: 4096,
@@ -243,12 +277,21 @@ export async function generateQuestionsViaLLM(
       return data.choices[0]?.message?.content ?? "";
     });
 
+    const rawOutCheck = moderateOutput(rawText);
+    if (!rawOutCheck.allowed) {
+      return { results: [], error: `Moderation blocked: ${rawOutCheck.reason}` };
+    }
+
     // 提取 JSON 数组
     const jsonMatch = rawText.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
       return { results: [], error: `LLM 返回内容无法解析为 JSON 数组: ${rawText.slice(0, 200)}` };
     }
     const parsed = JSON.parse(jsonMatch[0]) as LLMQuestionResult[];
+    const structuredOutCheck = moderateStructuredOutput(parsed);
+    if (!structuredOutCheck.allowed) {
+      return { results: [], error: `Moderation blocked: ${structuredOutCheck.reason}` };
+    }
     return { results: parsed };
   } catch (err) {
     return {

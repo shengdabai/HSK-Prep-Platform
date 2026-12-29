@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getRepository } from "@hsk/db";
 
 import { requireUser } from "@/lib/auth";
+import { waffoPackUrl, zturnsOfferUrl } from "@/lib/commercial-offers";
 import { SiteShell } from "@/components/site-shell";
 import { ReportCharts } from "@/components/report-charts";
 
@@ -219,27 +220,72 @@ export default async function ReportPage({
         </div>
 
         {/* Sidebar */}
-        <aside className="rounded-[2rem] border border-stone-900/10 bg-[#1f160e] p-7 text-[#f6ecde]">
-          <div className="text-xs uppercase tracking-[0.28em] text-white/55">
-            Next step
+        <aside className="space-y-5">
+          <div className="rounded-[2rem] border border-stone-900/10 bg-[#1f160e] p-7 text-[#f6ecde]">
+            <div className="text-xs uppercase tracking-[0.28em] text-white/55">
+              Next step
+            </div>
+            <div className="mt-3 text-3xl font-semibold">继续练习</div>
+            <p className="mt-4 text-sm leading-7 text-white/75">
+              错题已经自动进入 SRS 错题本，建议先完成间隔复习，再回到专项练习集中补弱。
+            </p>
+            <div className="mt-7 flex flex-col gap-3">
+              <Link
+                href="/mistakes"
+                className="rounded-full bg-[var(--brand-soft)] px-5 py-3 text-center text-sm font-medium text-[var(--brand)]"
+              >
+                打开错题本
+              </Link>
+              <Link
+                href="/practice/sets"
+                className="rounded-full border border-white/15 px-5 py-3 text-center text-sm text-white"
+              >
+                返回专项练习
+              </Link>
+            </div>
           </div>
-          <div className="mt-3 text-3xl font-semibold">继续练习</div>
-          <p className="mt-4 text-sm leading-7 text-white/70">
-            错题已经自动进入错题本，建议回到专项练习继续补强。
-          </p>
-          <div className="mt-8 flex flex-col gap-3">
-            <Link
-              href="/mistakes"
-              className="rounded-full bg-[var(--brand-soft)] px-5 py-3 text-center text-sm font-medium text-[var(--brand)]"
-            >
-              打开错题本
-            </Link>
-            <Link
-              href="/practice/sets"
-              className="rounded-full border border-white/15 px-5 py-3 text-center text-sm text-white"
-            >
-              返回专项练习
-            </Link>
+
+          {/* Post-exam commercial diagnosis CTA */}
+          <div className="rounded-[2rem] border border-[var(--brand)]/25 bg-white/90 p-7 space-y-4 shadow-[var(--shadow-sm)]">
+            <div className="eyebrow text-[var(--brand)]">
+              {Math.round(report.accuracy * 100) < 80
+                ? "Recommended Recovery Path"
+                : "Ready for Real-World Fluency"}
+            </div>
+            <h2 className="text-xl font-semibold text-stone-950">
+              {Math.round(report.accuracy * 100) < 80
+                ? `正确率 ${Math.round(report.accuracy * 100)}% · 针对这 ${mistakeItems.length} 道错题快速提分`
+                : `正确率 ${Math.round(report.accuracy * 100)}% · 迈向高阶备考与职场实战`}
+            </h2>
+            <p className="text-sm leading-6 text-[var(--text-secondary)]">
+              {Math.round(report.accuracy * 100) < 80
+                ? "获取 $19 纯数字备考资料包（Waffo 一次性买断）系统刷题，或预约 $119 1v1 诊断课由导师拆解错因。"
+                : "巩固优势：领取 $19 全套纯数字模考包冲刺下一级，或预约 $119 1v1 商务汉语情景实战课把分数转化为真实表达。"}
+            </p>
+            <div className="flex flex-col gap-2.5 pt-1">
+              <a
+                href={waffoPackUrl("report")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary w-full justify-center text-xs"
+              >
+                $19 Pure-Digital Study Pack (Waffo) →
+              </a>
+              <a
+                href={zturnsOfferUrl("business-chinese-lesson", "report")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost w-full justify-center text-xs"
+              >
+                $119 1v1 Diagnostic Coaching (Wise/Stripe) →
+              </a>
+              <Link
+                href="/pricing"
+                className="pt-1 text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--brand)]"
+              >
+                查看全部方案（含 $79 机构审计 / $490 企业简报）
+              </Link>
+            </div>
           </div>
         </aside>
       </div>

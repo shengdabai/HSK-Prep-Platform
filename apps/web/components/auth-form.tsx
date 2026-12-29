@@ -11,10 +11,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const busy = isSubmitting || isPending;
+
   async function handleSubmit(formData: FormData) {
+    if (isSubmitting) return;
     setError(null);
+    setIsSubmitting(true);
 
     const payload = {
       email: String(formData.get("email") ?? ""),
@@ -22,24 +27,40 @@ export function AuthForm({ mode }: { mode: Mode }) {
       fullName: String(formData.get("fullName") ?? ""),
     };
 
-    const response = await fetch(`/api/auth/${mode}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    try {
+      const response = await fetch(`/api/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-    const data = (await response.json()) as { error?: string };
+      let data: { error?: string } = {};
+      try {
+        data = (await response.json()) as { error?: string };
+      } catch {
+        // 非 JSON 响应走下方统一错误处理
+      }
 
-    if (!response.ok) {
-      setError(data.error ?? "请求失败，请重试。");
-      return;
+      if (response.status === 403) {
+        setError(data.error ?? "权限不足，无法执行该操作。");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(data.error ?? "请求失败，请重试。");
+        return;
+      }
+
+      const safeNext = safeRedirectPath(searchParams.get("next"));
+      startTransition(() => {
+        router.push(safeNext);
+        router.refresh();
+      });
+    } catch {
+      setError("网络连接异常，请检查网络后重试。");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const safeNext = safeRedirectPath(searchParams.get("next"));
-    startTransition(() => {
-      router.push(safeNext);
-      router.refresh();
-    });
   }
 
   return (
@@ -55,8 +76,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
           <input
             required
             name="fullName"
-            className="rounded-3xl border border-stone-900/10 bg-white px-4 py-3 outline-none focus:border-stone-900/30"
-            placeholder="例如：Alice"
+            autoComplete="name"
+            className="rounded-3xl border border-stone-900/10 bg-white px-4 py-3 focus:border-stone-900/30"
+            placeholder="Your name"
           />
         </label>
       ) : null}
@@ -67,8 +89,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
           required
           type="email"
           name="email"
-          className="rounded-3xl border border-stone-900/10 bg-white px-4 py-3 outline-none focus:border-stone-900/30"
-          placeholder={mode === "login" ? "learner@demo.local" : "you@example.com"}
+          autoComplete="email"
+          className="rounded-3xl border border-stone-900/10 bg-white px-4 py-3 focus:border-stone-900/30"
+          placeholder="you@example.com"
         />
       </label>
 
@@ -78,21 +101,25 @@ export function AuthForm({ mode }: { mode: Mode }) {
           required
           type="password"
           name="password"
-          className="rounded-3xl border border-stone-900/10 bg-white px-4 py-3 outline-none focus:border-stone-900/30"
-          placeholder={mode === "login" ? "demo1234" : "至少 6 位"}
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          className="rounded-3xl border border-stone-900/10 bg-white px-4 py-3 focus:border-stone-900/30"
+          placeholder={mode === "login" ? "Enter your password" : "At least 6 characters"}
         />
       </label>
 
       <button
         type="submit"
-        disabled={isPending}
+        disabled={busy}
         className="mt-2 rounded-full bg-[var(--brand)] px-5 py-3 text-sm font-medium text-[var(--brand-soft)] disabled:opacity-70"
       >
-        {isPending ? "提交中..." : mode === "login" ? "登录" : "注册"}
+        {busy ? "提交中..." : mode === "login" ? "登录" : "注册"}
       </button>
 
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 }
-

@@ -3,7 +3,7 @@ import { getRepository } from "@hsk/db";
 import { forbidden, requireApiUser } from "@/lib/api-auth";
 import { fail, ok, withApiHandler } from "@/lib/api-response";
 import { safeJson } from "@/lib/auth-validation";
-import { saveAnswerSchema } from "@/lib/api-validation";
+import { saveAnswerSchema, validateAnswerForItem } from "@/lib/api-validation";
 import { isPastDeadline } from "@/lib/session-deadline";
 import { getSnapshotItems } from "../../_snapshot";
 
@@ -45,8 +45,14 @@ export const POST = withApiHandler(
     const sessionItems =
       (await getSnapshotItems(repo, session.id)) ??
       (await repo.getPublishedItemsForSet(session.setId));
-    if (!sessionItems.some((item) => item.id === itemId)) {
+    const targetItem = sessionItems.find((item) => item.id === itemId);
+    if (!targetItem) {
       return fail(400, "该题目不属于本会话的试卷。");
+    }
+
+    const answerValidation = validateAnswerForItem(targetItem, optionId);
+    if (!answerValidation.ok) {
+      return fail(400, answerValidation.error);
     }
 
     await repo.saveAnswer({

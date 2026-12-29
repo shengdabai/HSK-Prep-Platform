@@ -134,25 +134,37 @@ test("legacy admin generate handler enforces timingSafeEqual auth, blocks BYOK, 
     );
     assert.equal(unauth.status, 401);
 
-    // BYOK header -> 400
-    const byokHeader = await callHandler(
-      { content: "你好", docType: "vocab_list", count: 1, level: "HSK1" },
-      { "x-admin-token": "test-admin-token-9988", "x-api-key": "sk-user-byok" },
-    );
-    assert.equal(byokHeader.status, 400);
+    // BYOK headers (including vendor & proxy headers) -> 400
+    for (const hdr of ["x-api-key", "x-gemini-key", "x-anthropic-key", "x-proxy-url", "proxy-authorization"]) {
+      const byokHeader = await callHandler(
+        { content: "你好", docType: "vocab_list", count: 1, level: "HSK1" },
+        { "x-admin-token": "test-admin-token-9988", [hdr]: "injected-val" },
+      );
+      assert.equal(byokHeader.status, 400, hdr);
+    }
 
-    // BYOK body field -> 400
-    const byokBody = await callHandler(
-      {
-        content: "你好",
-        docType: "vocab_list",
-        count: 1,
-        level: "HSK1",
-        baseUrl: "https://evil.example.com",
-      },
-      { "x-admin-token": "test-admin-token-9988" },
-    );
-    assert.equal(byokBody.status, 400);
+    // BYOK body fields (including hyphenated & vendor keys & excessive nesting depth) -> 400
+    let deepPayload: Record<string, unknown> = { apiKey: "sk-deep" };
+    for (let i = 0; i < 10; i++) deepPayload = { nest: deepPayload };
+    for (const extra of [
+      { baseUrl: "https://evil.example.com" },
+      { "api-key": "sk-hyphen" },
+      { geminiApiKey: "AIza-fake" },
+      { proxy_url: "https://proxy.example.com" },
+      { wrapper: deepPayload },
+    ]) {
+      const byokBody = await callHandler(
+        {
+          content: "你好",
+          docType: "vocab_list",
+          count: 1,
+          level: "HSK1",
+          ...extra,
+        },
+        { "x-admin-token": "test-admin-token-9988" },
+      );
+      assert.equal(byokBody.status, 400, JSON.stringify(extra));
+    }
 
     // Obfuscated NSFW input -> 400
     for (const payloadText of [

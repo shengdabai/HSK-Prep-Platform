@@ -62,6 +62,7 @@ export default async function LevelDetailPage({
           </div>
 
           <SectionTitle
+            as="h1"
             eyebrow={levelInfo.title}
             title={`${levelInfo.name} 备考与模考总览`}
             body={levelInfo.description}

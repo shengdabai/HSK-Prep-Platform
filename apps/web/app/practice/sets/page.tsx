@@ -12,6 +12,7 @@ export default async function PracticeSetsPage() {
     <SiteShell user={user}>
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:px-10">
         <SectionTitle
+          as="h1"
           eyebrow="Practice sets"
           title="HSK 专项练习列表"
           body="按级别与技能板块拆分练习集，针对薄弱题型反复强化，提交后同步计入错题本。"

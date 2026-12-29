@@ -30,6 +30,7 @@ export default async function MistakesPage() {
     <SiteShell user={user}>
       <div className="mx-auto max-w-7xl space-y-14 px-6 py-16 lg:px-10">
         <SectionTitle
+          as="h1"
           eyebrow="Mistake book"
           title="错题本"
           body="服务端在提交评分时自动写入错题记录。先回忆再展开答案解析，并用 SRS 间隔重复安排复习。"

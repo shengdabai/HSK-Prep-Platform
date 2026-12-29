@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
-const isProduction = process.env.NODE_ENV === "production";
+// Only force upgrade-insecure-requests on real HTTPS deployments (Vercel or explicit FORCE_HTTPS_CSP=1)
+// so local HTTP production verification (`next start` on http://127.0.0.1) never triggers ERR_SSL_PROTOCOL_ERROR.
+const enableUpgradeInsecureRequests =
+  process.env.VERCEL === "1" || process.env.FORCE_HTTPS_CSP === "1";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -14,7 +17,7 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-  ...(isProduction ? ["upgrade-insecure-requests"] : []),
+  ...(enableUpgradeInsecureRequests ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [

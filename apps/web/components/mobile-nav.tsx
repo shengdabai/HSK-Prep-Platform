@@ -45,7 +45,7 @@ export function MobileNav({ user }: { user?: AppUser | null }) {
           id="mobile-nav-drawer"
           role="dialog"
           aria-label="移动端导航菜单"
-          className="fixed inset-x-0 top-[64px] z-50 border-b border-[var(--surface-border-strong)] bg-[var(--bg-raised)] px-6 py-5 shadow-[var(--shadow-lg)]"
+          className="absolute inset-x-0 top-[calc(100%+1px)] z-50 border-b border-[var(--surface-border-strong)] bg-[var(--bg-raised)] px-6 py-5 shadow-[var(--shadow-lg)]"
         >
           <nav aria-label="Mobile navigation" className="grid gap-1.5">
             {MOBILE_LINKS.map(({ href, label }) => (

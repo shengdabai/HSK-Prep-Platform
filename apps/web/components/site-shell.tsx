@@ -160,16 +160,27 @@ export function SectionTitle({
   title,
   body,
   center,
+  as = "h2",
 }: {
   eyebrow: string;
   title: string;
   body: string;
   center?: boolean;
+  as?: "h1" | "h2";
 }) {
+  const Heading = as;
   return (
     <div className={`max-w-2xl space-y-4 ${center ? "mx-auto text-center" : ""}`}>
       <div className="eyebrow">{eyebrow}</div>
-      <h2 className="text-3xl font-semibold tracking-tight text-stone-950 md:text-4xl">{title}</h2>
+      <Heading
+        className={
+          as === "h1"
+            ? "text-3xl font-semibold tracking-tight text-stone-950 md:text-5xl"
+            : "text-3xl font-semibold tracking-tight text-stone-950 md:text-4xl"
+        }
+      >
+        {title}
+      </Heading>
       <p className="text-base leading-7 text-[var(--text-secondary)] md:text-lg">{body}</p>
     </div>
   );

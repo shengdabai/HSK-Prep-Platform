@@ -16,6 +16,7 @@ export default async function LevelsPage() {
       <div className="page-wrapper py-16 lg:py-24 space-y-14">
 
         <SectionTitle
+          as="h1"
           eyebrow="考试级别"
           title={`已动态开放 ${liveCount} 个 HSK 级别，完整支持 HSK 1–9`}
           body="级别开放状态由题库已发布的模考与专项套卷实时驱动，任何级别上线新套卷后自动解锁入口。"

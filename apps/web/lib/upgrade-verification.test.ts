@@ -257,23 +257,29 @@ test("content-engine adapters fail closed on NSFW prompts, BYOK overrides, and u
     else process.env.LLM_BASE_URL = prevLlmUrl;
   }
 
-  // Minimax adapter rejects HTTP / unofficial endpoints
+  // Minimax adapter rejects HTTP / pre-existing query / fragment endpoints
   const prevMinimaxUrl = process.env.MINIMAX_BASE_URL;
-  process.env.MINIMAX_BASE_URL = "http://api.minimax.io/v1/t2a_v2";
-  try {
-    const minimaxHttp = await generateAudio({
-      text: "你好，欢迎学习汉语。",
-      voiceHint: "female_standard",
-      speed: "normal",
-      itemId: "TEST_TTS_HTTP",
-      batchId: "b1",
-      outputDir: tmpDir,
-      dryRun: true,
-    });
-    assert.match(minimaxHttp.error ?? "", /HTTPS/);
-  } finally {
-    if (prevMinimaxUrl === undefined) delete process.env.MINIMAX_BASE_URL;
-    else process.env.MINIMAX_BASE_URL = prevMinimaxUrl;
+  for (const [badUrl, expectedRe] of [
+    ["http://api.minimax.io/v1/t2a_v2", /HTTPS/],
+    ["https://api.minimax.io/v1/t2a_v2?GroupId=attacker", /query|fragment/i],
+    ["https://api.minimax.io/v1/t2a_v2#frag", /query|fragment/i],
+  ] as const) {
+    process.env.MINIMAX_BASE_URL = badUrl;
+    try {
+      const minimaxRes = await generateAudio({
+        text: "你好，欢迎学习汉语。",
+        voiceHint: "female_standard",
+        speed: "normal",
+        itemId: "TEST_TTS_BAD_URL",
+        batchId: "b1",
+        outputDir: tmpDir,
+        dryRun: true,
+      });
+      assert.match(minimaxRes.error ?? "", expectedRe, badUrl);
+    } finally {
+      if (prevMinimaxUrl === undefined) delete process.env.MINIMAX_BASE_URL;
+      else process.env.MINIMAX_BASE_URL = prevMinimaxUrl;
+    }
   }
 });
 

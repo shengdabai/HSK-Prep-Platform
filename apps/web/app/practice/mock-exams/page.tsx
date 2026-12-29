@@ -13,6 +13,7 @@ export default async function MockExamsPage() {
     <SiteShell user={user}>
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:px-10">
         <SectionTitle
+          as="h1"
           eyebrow="Mock exams"
           title="HSK 整卷模考列表"
           body="覆盖全部已开放级别的模拟试卷。免费体验卷立即可测，提交后自动生成分板块诊断报告并沉淀错题。"

@@ -116,7 +116,7 @@ export default async function PricingPage() {
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className={`relative flex flex-col rounded-[var(--radius-xl)] border p-8 transition-shadow ${
+              className={`relative flex min-w-0 flex-col rounded-[var(--radius-xl)] border p-6 transition-shadow sm:p-8 ${
                 plan.recommended
                   ? "border-[var(--brand)] bg-[linear-gradient(145deg,#3e1309,#8e2d13_42%,#c44820_100%)] text-[var(--brand-soft)] shadow-[var(--shadow-brand)]"
                   : "border-[var(--surface-border)] bg-[var(--surface)] hover:shadow-[var(--shadow-md)]"
@@ -124,7 +124,7 @@ export default async function PricingPage() {
             >
               {plan.recommended && (
                 <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                  <span className="badge badge-brand border-white bg-white text-[0.62rem] text-[var(--brand)] shadow-[var(--shadow-sm)]">
+                  <span className="badge badge-brand whitespace-nowrap border-white bg-white px-3.5 py-1 text-[0.62rem] font-semibold text-[#7a2410] shadow-[var(--shadow-sm)]">
                     Most Popular · Pure Digital
                   </span>
                 </div>
@@ -183,7 +183,7 @@ export default async function PricingPage() {
                     href={plan.ctaHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`btn w-full justify-center py-3.5 text-sm ${
+                    className={`btn w-full justify-center whitespace-normal py-3.5 text-center text-sm ${
                       plan.recommended
                         ? "bg-[var(--brand-soft)] text-[var(--brand)] hover:bg-white"
                         : "btn-ghost"
@@ -194,7 +194,7 @@ export default async function PricingPage() {
                 ) : (
                   <Link
                     href={plan.ctaHref}
-                    className="btn btn-ghost w-full justify-center py-3.5 text-sm"
+                    className="btn btn-ghost w-full justify-center whitespace-normal py-3.5 text-center text-sm"
                   >
                     {plan.cta}
                   </Link>
@@ -228,9 +228,9 @@ export default async function PricingPage() {
 
           <div className="grid gap-5 lg:grid-cols-3">
             {ZTURNS_TOP_OFFERS.map((offer) => (
-              <div key={offer.id} className="card flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+              <div key={offer.id} className="card flex min-w-0 flex-col justify-between gap-6">
+                <div className="min-w-0 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="badge badge-brand text-[0.62rem]">{offer.badge}</span>
                     <span className="text-xs text-[var(--text-tertiary)]">Wise / Stripe</span>
                   </div>
@@ -255,7 +255,7 @@ export default async function PricingPage() {
                   href={zturnsOfferUrl(offer.id, "pricing")}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-primary w-full justify-center text-xs"
+                  className="btn btn-primary w-full justify-center whitespace-normal text-center text-xs"
                 >
                   {offer.ctaLabel}
                 </a>
@@ -282,16 +282,19 @@ export default async function PricingPage() {
               。
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
+          <div className="flex min-w-0 flex-wrap gap-3 shrink-0">
             <a
               href={`${ZTURNS_BASE_URL}?utm_source=hsk-prep&utm_medium=pricing_kdp`}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-ghost text-xs"
+              className="btn btn-ghost whitespace-normal text-center text-xs"
             >
               Browse KDP Guides on Z-Turns →
             </a>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="btn btn-primary text-xs">
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              className="btn btn-primary whitespace-normal text-center text-xs break-all"
+            >
               Email {CONTACT_EMAIL}
             </a>
           </div>

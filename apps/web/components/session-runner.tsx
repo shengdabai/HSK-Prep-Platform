@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AnswerFormat } from "@hsk/shared";
 import { answersToRestore, createAnswerSaver } from "@/lib/answer-saver";
@@ -81,7 +82,8 @@ export function SessionRunner({
   const submitting = useRef(false);
   const warnedAboutUnsaved = useRef(false);
 
-  const current = questions[currentIndex];
+  const safeIndex = Math.min(currentIndex, Math.max(0, questions.length - 1));
+  const current = questions[safeIndex];
 
   // 大题量(模考 80-100 题)下每次作答都会 re-render,避免重复 Object.keys 扫描。
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
@@ -114,6 +116,17 @@ export function SessionRunner({
   useEffect(() => {
     if (!submitted) void saver.flush();
   }, [saver, submitted]);
+
+  // Warn before accidental tab close while answers are still pending server sync.
+  useEffect(() => {
+    if (submitted || unsavedCount === 0) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [submitted, unsavedCount]);
 
   // useCallback + 函数式更新:onAnswer 引用稳定,QuestionView(React.memo)
   // 在切题/无关 state 变化时不再重渲染;依赖仅 session.id(稳定)。
@@ -236,6 +249,28 @@ export function SessionRunner({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [deadlineMs, submitted, serverClosedExam]);
+
+  if (questions.length === 0 || !current) {
+    return (
+      <div className="mx-auto max-w-2xl px-6 py-16">
+        <div className="rounded-[2rem] border border-stone-900/10 bg-white/85 p-8 text-center shadow-[0_20px_60px_rgba(34,22,8,0.06)]">
+          <div className="eyebrow">空状态</div>
+          <h1 className="mt-3 text-2xl font-semibold text-stone-950">当前试卷暂无可用题目</h1>
+          <p className="mt-3 text-sm leading-7 text-stone-600">
+            该套卷尚未发布题目或正在更新，请返回列表选择其他已开放的模考或专项练习。
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/practice/mock-exams" className="btn btn-primary text-sm">
+              返回模考列表
+            </Link>
+            <Link href="/practice/sets" className="btn btn-ghost text-sm">
+              查看专项练习
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Build the DisplayQuestion shape expected by QuestionView
   const displayQuestion: DisplayQuestion = {

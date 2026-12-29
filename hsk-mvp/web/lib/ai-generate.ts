@@ -1,6 +1,14 @@
-import type { Question, QuestionKind } from "@/lib/hsk-content";
+import type { Question, QuestionKind } from "./hsk-content";
+import {
+  assertOfficialEndpoint,
+  moderateInput,
+  moderateOutput,
+  moderateStructuredOutput,
+  rejectByokFields,
+} from "./moderation";
 
 const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
+const ALLOWED_DEEPSEEK_HOSTS = ["api.deepseek.com"] as const;
 
 export type DocType = "vocab_list" | "article" | "dialogue" | "textbook";
 export type GenerateRequest = {
@@ -68,12 +76,28 @@ ${req.content}
 }
 
 export async function generateQuestions(req: GenerateRequest): Promise<GenerateResult> {
+  const byokCheck = rejectByokFields(req);
+  if (!byokCheck.ok) {
+    return { questions: [], error: byokCheck.reason };
+  }
+
+  const inputCheck = moderateInput(req.content);
+  if (!inputCheck.allowed) {
+    return { questions: [], error: `内容安全审核未通过：${inputCheck.reason}` };
+  }
+
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey || apiKey === "your_key_here") {
-    return { questions: [], error: "DEEPSEEK_API_KEY 未配置，请在 .env.local 中设置" };
+    return { questions: [], error: "DEEPSEEK_API_KEY 未配置，请在服务端环境变量中设置" };
   }
 
   const prompt = buildPrompt(req);
+  const promptCheck = moderateInput(prompt);
+  if (!promptCheck.allowed) {
+    return { questions: [], error: `提示词安全审核未通过：${promptCheck.reason}` };
+  }
+
+  assertOfficialEndpoint(DEEPSEEK_API_URL, ALLOWED_DEEPSEEK_HOSTS, "DeepSeek API");
 
   let rawResponse = "";
   try {
@@ -99,6 +123,11 @@ export async function generateQuestions(req: GenerateRequest): Promise<GenerateR
     const data = (await res.json()) as { choices: Array<{ message: { content: string } }> };
     rawResponse = data.choices[0]?.message?.content ?? "";
 
+    const rawOutCheck = moderateOutput(rawResponse);
+    if (!rawOutCheck.allowed) {
+      return { questions: [], error: `生成内容未通过安全审核：${rawOutCheck.reason}` };
+    }
+
     // 提取 JSON 数组（去除可能的 markdown 包裹）
     const jsonMatch = rawResponse.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
@@ -106,6 +135,11 @@ export async function generateQuestions(req: GenerateRequest): Promise<GenerateR
     }
 
     const parsed = JSON.parse(jsonMatch[0]) as Question[];
+    const structuredOutCheck = moderateStructuredOutput(parsed);
+    if (!structuredOutCheck.allowed) {
+      return { questions: [], error: `生成题目未通过安全审核：${structuredOutCheck.reason}` };
+    }
+
     // 确保每题 id 唯一
     const now = Date.now();
     const questions = parsed.map((q, i) => ({

@@ -37,7 +37,7 @@ export async function requireUser() {
 export async function requireRole(roles: UserRole[]) {
   const user = await requireUser();
   if (!roles.includes(user.role)) {
-    redirect("/");
+    redirect("/forbidden");
   }
   return user;
 }

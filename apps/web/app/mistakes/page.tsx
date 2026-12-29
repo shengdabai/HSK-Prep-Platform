@@ -1,8 +1,9 @@
 import { getRepository } from "@hsk/db";
 
 import { requireUser } from "@/lib/auth";
+import { hydrateMistakes } from "@/lib/mistakes-hydration";
 import { SiteShell, SectionTitle } from "@/components/site-shell";
-import { MistakeReviewCard } from "@/components/mistake-review";
+import { MistakeReviewCard, MistakeSummaryCard } from "@/components/mistake-review";
 
 export default async function MistakesPage() {
   const user = await requireUser();
@@ -14,16 +15,25 @@ export default async function MistakesPage() {
     repo.getMistakes(user.id),
   ]);
 
+  // Hydrate full question details once across all mistakes (deduped by itemId).
+  const hydratedAll = await hydrateMistakes(allMistakes, (itemId) => repo.getItem(itemId));
+  const questionByItemId = new Map(hydratedAll.map((entry) => [entry.mistake.itemId, entry.question]));
+
   const dueIds = new Set(dueMistakes.map((m) => m.id));
-  const notDue = allMistakes.filter((m) => !dueIds.has(m.id));
+  const hydratedDue = dueMistakes.map((mistake) => ({
+    mistake,
+    question: questionByItemId.get(mistake.itemId) ?? null,
+  }));
+  const hydratedNotDue = hydratedAll.filter((entry) => !dueIds.has(entry.mistake.id));
 
   return (
     <SiteShell user={user}>
       <div className="mx-auto max-w-7xl space-y-14 px-6 py-16 lg:px-10">
         <SectionTitle
+          as="h1"
           eyebrow="Mistake book"
           title="错题本"
-          body="服务端在提交评分时自动写入错题记录。使用 SRS 间隔重复算法安排复习。"
+          body="服务端在提交评分时自动写入错题记录。先回忆再展开答案解析，并用 SRS 间隔重复安排复习。"
         />
 
         {/* Due queue */}
@@ -32,17 +42,17 @@ export default async function MistakesPage() {
             <h2 className="text-xl font-semibold text-stone-950">
               待复习队列
             </h2>
-            {dueMistakes.length > 0 && (
+            {hydratedDue.length > 0 && (
               <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">
-                {dueMistakes.length} 条到期
+                {hydratedDue.length} 条到期
               </span>
             )}
           </div>
 
-          {dueMistakes.length > 0 ? (
+          {hydratedDue.length > 0 ? (
             <div className="grid gap-4">
-              {dueMistakes.map((item) => (
-                <MistakeReviewCard key={item.id} item={item} />
+              {hydratedDue.map(({ mistake, question }) => (
+                <MistakeReviewCard key={mistake.id} item={mistake} question={question} />
               ))}
             </div>
           ) : (
@@ -53,48 +63,12 @@ export default async function MistakesPage() {
         </section>
 
         {/* Non-due mistakes */}
-        {notDue.length > 0 && (
+        {hydratedNotDue.length > 0 && (
           <section className="space-y-5">
             <h2 className="text-xl font-semibold text-stone-950">其他错题</h2>
             <div className="grid gap-4">
-              {notDue.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-[1.7rem] border border-stone-900/10 bg-white/80 p-5"
-                >
-                  <div className="text-xs uppercase tracking-[0.24em] text-stone-500">
-                    {item.levelCode} / {item.sectionCode} / {item.setSlug}
-                  </div>
-                  <div className="mt-3 text-sm font-medium text-stone-950">
-                    {item.itemId}
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-stone-500">
-                    <span>
-                      状态：
-                      {item.mastered ? (
-                        <span className="font-medium text-green-600">
-                          已掌握
-                        </span>
-                      ) : (
-                        <span className="font-medium text-amber-600">
-                          学习中
-                        </span>
-                      )}
-                    </span>
-                    {item.repetitions !== undefined && (
-                      <span>已复习 {item.repetitions} 次</span>
-                    )}
-                    {item.dueAt && (
-                      <span>
-                        下次复习：
-                        {new Date(item.dueAt).toLocaleDateString("zh-CN", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </span>
-                    )}
-                  </div>
-                </div>
+              {hydratedNotDue.map(({ mistake, question }) => (
+                <MistakeSummaryCard key={mistake.id} item={mistake} question={question} />
               ))}
             </div>
           </section>

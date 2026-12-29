@@ -15,8 +15,10 @@ export default async function LoginPage() {
         <div className="space-y-5">
           <div className="text-xs uppercase tracking-[0.28em] text-stone-500">Login</div>
           <h1 className="text-5xl font-semibold tracking-tight text-stone-950">登录后开始做题。</h1>
-          {isSupabaseRepositoryConfigured() ? null : (
-            <p className="max-w-lg text-lg leading-8 text-stone-600">Demo 账户：`learner@demo.local / demo1234`</p>
+          {!isSupabaseRepositoryConfigured() && process.env.NODE_ENV !== "production" ? (
+            <p className="max-w-lg text-lg leading-8 text-stone-600">本地演示模式：可先注册新账户，或使用本地种子账户体验。</p>
+          ) : (
+            <p className="max-w-lg text-lg leading-8 text-stone-600">登录后可保存模考进度、查看成绩报告与同步 SRS 错题本。</p>
           )}
         </div>
         <div className="rounded-[2rem] border border-stone-900/10 bg-white/80 p-8">

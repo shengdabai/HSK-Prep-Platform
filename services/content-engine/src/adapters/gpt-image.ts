@@ -22,11 +22,18 @@ import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
+import {
+  assertOfficialEndpoint,
+  moderateInput,
+  moderateOutput,
+  rejectByokFields,
+} from "../../../../packages/shared/src/moderation.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const OPENAI_IMAGES_URL = "https://api.openai.com/v1/images/generations";
+const DEFAULT_OPENAI_IMAGES_URL = "https://api.openai.com/v1/images/generations";
+const ALLOWED_OPENAI_HOSTS = ["api.openai.com"] as const;
 const DEFAULT_MODEL = "gpt-image-alpha"; // gpt-image-2 推出后换为 "gpt-image-2"
 const DEFAULT_SIZE = "1024x1024";
 const DEFAULT_QUALITY = "standard";
@@ -82,6 +89,29 @@ const STYLE_PREFIX =
 export async function generateImage(
   opts: ImageGenerateOptions,
 ): Promise<ImageGenerateResult> {
+  const byokCheck = rejectByokFields(opts);
+  if (!byokCheck.ok) {
+    return { error: byokCheck.reason };
+  }
+
+  const promptCheck = moderateInput(opts.prompt);
+  if (!promptCheck.allowed) {
+    return { error: `Moderation blocked: ${promptCheck.reason}` };
+  }
+
+  const endpointUrl = process.env.OPENAI_IMAGES_URL ?? DEFAULT_OPENAI_IMAGES_URL;
+  try {
+    assertOfficialEndpoint(endpointUrl, ALLOWED_OPENAI_HOSTS, "OpenAI Images API");
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+
+  const fullPrompt = STYLE_PREFIX + opts.prompt;
+  const fullPromptCheck = moderateInput(fullPrompt);
+  if (!fullPromptCheck.allowed) {
+    return { error: `Moderation blocked: ${fullPromptCheck.reason}` };
+  }
+
   const apiKey = process.env.OPENAI_API_KEY;
 
   // dry-run 或无 key
@@ -112,11 +142,9 @@ export async function generateImage(
     | "standard"
     | "hd";
 
-  const fullPrompt = STYLE_PREFIX + opts.prompt;
-
   try {
-    const b64 = await withRetry(async () => {
-      const res = await fetch(OPENAI_IMAGES_URL, {
+    const { b64, revisedPrompt } = await withRetry(async () => {
+      const res = await fetch(endpointUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -135,17 +163,31 @@ export async function generateImage(
         const errText = await res.text();
         throw new Error(`OpenAI Images API ${res.status}: ${errText}`);
       }
-      const data = (await res.json()) as { data: Array<{ b64_json: string }> };
-      const b64 = data.data[0]?.b64_json;
-      if (!b64) throw new Error("OpenAI Images API 返回数据中无 b64_json");
-      return b64;
+      const data = (await res.json()) as {
+        data: Array<{ b64_json?: string; revised_prompt?: string }>;
+      };
+      const b64Value = data.data[0]?.b64_json;
+      if (!b64Value) throw new Error("OpenAI Images API 返回数据中无 b64_json");
+      return { b64: b64Value, revisedPrompt: data.data[0]?.revised_prompt };
     });
+
+    if (typeof revisedPrompt === "string" && revisedPrompt.length > 0) {
+      const outCheck = moderateOutput(revisedPrompt);
+      if (!outCheck.allowed) {
+        return { error: `Moderation blocked: ${outCheck.reason}` };
+      }
+    }
+
+    const buf = Buffer.from(b64, "base64");
+    if (buf.length === 0) {
+      return { error: "OpenAI Images API 返回空图片数据" };
+    }
 
     // 落盘
     const outDir = join(opts.outputDir, "images", opts.batchId);
     await mkdir(outDir, { recursive: true });
     const filePath = join(outDir, `${opts.itemId}_${opts.imageIndex}.png`);
-    await writeFile(filePath, Buffer.from(b64, "base64"));
+    await writeFile(filePath, buf);
     return { filePath };
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };

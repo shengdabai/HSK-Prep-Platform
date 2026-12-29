@@ -27,10 +27,16 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { dirname } from "node:path";
+import {
+  assertOfficialEndpoint,
+  moderateInput,
+  moderateOutput,
+  rejectByokFields,
+} from "../../../../packages/shared/src/moderation.js";
 
-// 端点按区域不同:国内站 api.minimaxi.com,国际站 api.minimax.io。
-// 默认国内站(本项目 key 为国内);国际 key 在 .env.local 配 MINIMAX_BASE_URL 覆盖。
-const DEFAULT_BASE_URL = "https://api.minimaxi.com/v1/t2a_v2";
+// 默认国际站官方 HTTPS 端点 https://api.minimax.io/v1/t2a_v2；如需覆盖仅允许官方域名白名单。
+const DEFAULT_BASE_URL = "https://api.minimax.io/v1/t2a_v2";
+const ALLOWED_MINIMAX_HOSTS = ["api.minimax.io", "api.minimaxi.com"] as const;
 const DEFAULT_MODEL = "speech-02-hd";
 
 // ─── 音色映射 ─────────────────────────────────────────────────────────────────
@@ -97,6 +103,23 @@ export type TTSResult = {
 // ─── 主导出 ───────────────────────────────────────────────────────────────────
 
 export async function generateAudio(opts: TTSOptions): Promise<TTSResult> {
+  const byokCheck = rejectByokFields(opts);
+  if (!byokCheck.ok) {
+    return { error: byokCheck.reason };
+  }
+
+  const inputCheck = moderateInput(opts.text);
+  if (!inputCheck.allowed) {
+    return { error: `Moderation blocked: ${inputCheck.reason}` };
+  }
+
+  const baseUrl = process.env.MINIMAX_BASE_URL ?? DEFAULT_BASE_URL;
+  try {
+    assertOfficialEndpoint(baseUrl, ALLOWED_MINIMAX_HOSTS, "Minimax TTS API");
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+
   const apiKey = process.env.MINIMAX_API_KEY;
   const groupId = process.env.MINIMAX_GROUP_ID;
 
@@ -120,8 +143,7 @@ export async function generateAudio(opts: TTSOptions): Promise<TTSResult> {
   const model = process.env.MINIMAX_TTS_MODEL ?? DEFAULT_MODEL;
   const voiceId = VOICE_MAP[opts.voiceHint as Exclude<VoiceHint, "dual">] ?? VOICE_MAP.female_standard;
   const speedVal = SPEED_MAP[opts.speed] ?? 1.0;
-  const baseUrl = process.env.MINIMAX_BASE_URL ?? DEFAULT_BASE_URL;
-  const url = `${baseUrl}?GroupId=${groupId}`;
+  const url = `${baseUrl}?GroupId=${encodeURIComponent(groupId)}`;
 
   try {
     const hexAudio = await withRetry(async () => {
@@ -155,6 +177,12 @@ export async function generateAudio(opts: TTSOptions): Promise<TTSResult> {
       const data = (await res.json()) as { data?: { audio?: string }; base_resp?: { status_msg: string } };
       const hex = data.data?.audio;
       const statusMsg = data.base_resp?.status_msg ?? "";
+      if (statusMsg) {
+        const outMetaCheck = moderateOutput(statusMsg);
+        if (!outMetaCheck.allowed) {
+          throw new Error(`Moderation blocked: ${outMetaCheck.reason}`);
+        }
+      }
       // Minimax 成功返回 status_msg="success"(小写);以 audio 是否存在为准,
       // 仅当无 audio 且状态非 success(忽略大小写)时才算错误。
       if (!hex) {
@@ -162,6 +190,9 @@ export async function generateAudio(opts: TTSOptions): Promise<TTSResult> {
           throw new Error(`Minimax TTS 错误: ${statusMsg}`);
         }
         throw new Error("Minimax TTS 返回数据中无 audio 字段");
+      }
+      if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length % 2 !== 0) {
+        throw new Error("Minimax TTS 返回的 audio 字段不是合法十六进制数据");
       }
       return hex;
     });

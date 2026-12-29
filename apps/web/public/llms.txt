@@ -1,0 +1,25 @@
+# HSK Prep Platform (Z-Turns)
+
+> Independent, HSK 3.0 aligned Chinese exam preparation platform covering HSK 1–9 mock exams, listening/reading/writing drills, server-side scoring reports, and SM-2 spaced repetition mistake review.
+
+## Key Capabilities
+- **Dynamic HSK 1–9 Level Catalog**: Levels automatically go live as published mock exams and practice sets enter the verified content bank (listening, reading, writing, speaking, and translation blueprints aligned with HSK 3.0).
+- **Realistic Timed Mock Exams & Practice Sets**: Frozen session snapshots, audio & visual question media, CJK IME safe writing inputs (up to 2,000 characters for HSK essays/summaries), and resilient offline draft protection.
+- **Instant Section Reports & SRS Mistake Notebook**: Server-side grading produces multi-dimensional breakdowns and hydrates every mistake with full stem, options, expandable answer/explanation, and SM-2 review intervals.
+
+## Transparent USD Plans & Commercial Funnel
+- **Free Diagnostic & HSK Practice ($0)**: Instant HSK diagnostic mock exam, section score breakdown, and SRS mistake notebook preview.
+- **Waffo Pure-Digital HSK Study & Mock Pack ($19 one-time)**: Pure-digital self-study bundle (expanded mock packs, audio/visual drills, review sheets) via Waffo checkout on Z-Turns: https://zturnsgo.com/pricing?pack=hsk-prep-pack
+- **1v1 Business & HSK Coaching / Institutional Audits (Wise / Stripe via Z-Turns — NOT Waffo)**:
+  - **$119 Business Chinese Scenario Lesson**: 1v1 diagnostic and high-stakes workplace scenario coaching.
+  - **$490 Corporate Briefing**: Executive China communication and cross-border business briefing.
+  - **$79 Language School Adult Trial-Loss Audit**: Conversion & placement diagnostic for Chinese language schools.
+- **Amazon KDP HSK Companion Guides**: Print & eBook companion workbooks available via Z-Turns.
+
+## Official Links & Contact
+- Z-Turns Commercial Hub: https://zturnsgo.com
+- Pricing & Services: https://zturnsgo.com/pricing
+- Contact Email: tony@zturnsgo.com
+
+## Non-Official Disclaimer
+HSK Prep Platform is an independently developed Chinese learning and exam preparation service aligned with public HSK 3.0 standards. It is not affiliated with official exam registration or test-administration authorities.

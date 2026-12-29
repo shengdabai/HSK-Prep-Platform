@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (needsAdmin && session && session.role !== "admin" && session.role !== "reviewer") {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL("/forbidden", request.url));
   }
 
   return NextResponse.next();

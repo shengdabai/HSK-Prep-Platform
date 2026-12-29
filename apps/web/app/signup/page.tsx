@@ -13,7 +13,9 @@ export default async function SignupPage() {
         <div className="space-y-5">
           <div className="text-xs uppercase tracking-[0.28em] text-stone-500">Signup</div>
           <h1 className="text-5xl font-semibold tracking-tight text-stone-950">注册一个学习账户。</h1>
-          <p className="max-w-lg text-lg leading-8 text-stone-600">MVP 默认用 demo auth，本地即可跑通；接 Supabase 后可替换为真实认证。</p>
+          <p className="max-w-lg text-lg leading-8 text-stone-600">
+            免费注册后即可开始 HSK 诊断模考，自动保存答题进度、生成分板块成绩报告并开启 SRS 错题复习。
+          </p>
         </div>
         <div className="rounded-[2rem] border border-stone-900/10 bg-white/80 p-8">
           <AuthForm mode="signup" />
@@ -25,4 +27,3 @@ export default async function SignupPage() {
     </SiteShell>
   );
 }
-
